@@ -1,15 +1,17 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Community, CommunityDocument } from './schemas/community.schema';
 import { CreateCommunityDto } from './dto/create-community.dto';
 import { User, UserDocument } from '../users/schemas/user.schema';
+import { Membership, MembershipDocument } from '../memberships/schemas/membership.schema';
 
 @Injectable()
 export class CommunitiesService {
   constructor(
     @InjectModel(Community.name) private readonly communityModel: Model<CommunityDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @InjectModel(Membership.name) private readonly membershipModel: Model<MembershipDocument>,
   ) {}
 
   async create(dto: CreateCommunityDto) {
@@ -17,12 +19,18 @@ export class CommunitiesService {
     if (!creator) throw new NotFoundException('Creator user not found');
     const slug = dto.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     try {
-      return await this.communityModel.create({
+      const community = await this.communityModel.create({
         name: dto.name, description: dto.description || '', type: dto.type || 'public',
         creatorId: dto.userId, slug,
       });
+      await this.membershipModel.create({
+        userId: new Types.ObjectId(dto.userId),
+        communityId: community._id,
+        role: 'admin',
+      });
+      return community;
     } catch (error) {
-      if (error?.code === 11000) throw new ConflictException('A community with this slug already exists');
+      if (error?.code === 11000) throw new ConflictException('A community or membership with this unique value already exists');
       throw error;
     }
   }
