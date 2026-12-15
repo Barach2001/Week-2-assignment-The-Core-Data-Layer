@@ -1,0 +1,24 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument } from 'mongoose';
+
+export type CommunityDocument = HydratedDocument<Community>;
+
+@Schema({ timestamps: true })
+export class Community {
+  @Prop({ required: true, trim: true })
+  name: string;
+
+  @Prop({ required: true, unique: true, lowercase: true, trim: true })
+  slug: string;
+
+  @Prop({ trim: true, default: '' })
+  description: string;
+
+  @Prop({ required: true, enum: ['public', 'private', 'hybrid'], default: 'public' })
+  type: string;
+
+  @Prop({ required: true })
+  creatorId: string;
+}
+export const CommunitySchema = SchemaFactory.createForClass(Community);
+CommunitySchema.index({ name: 'text', description: 'text' });
